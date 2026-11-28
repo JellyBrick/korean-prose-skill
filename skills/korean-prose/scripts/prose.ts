@@ -21,7 +21,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
-export type Provider = 'openrouter' | 'google-ai-studio' | 'antigravity';
+export type Provider = 'openrouter' | 'openai-compatible' | 'google-ai-studio' | 'antigravity';
 
 export interface Options {
   provider: Provider;
@@ -37,6 +37,7 @@ const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 const GOOGLE_AI_STUDIO_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 const DEFAULT_MODELS: Record<Provider, string> = {
   openrouter: '~google/gemini-flash-latest',
+  'openai-compatible': '',
   'google-ai-studio': 'gemini-3.5-flash-lite',
   antigravity: 'gemini-3.6-flash-low',
 };
@@ -71,6 +72,8 @@ const USAGE = `사용법:
 
 제공자:
   openrouter         OPENROUTER_API_KEY로 OpenRouter를 호출합니다. (기본값)
+  openai-compatible  OPENAI_API_ENDPOINT의 OpenAI 호환 API를 호출합니다.
+                     모델은 --model, KOREAN_PROSE_MODEL, OPENAI_API_MODEL 순으로 정합니다.
   google-ai-studio   GEMINI_API_KEY로 Gemini API를 직접 호출합니다.
   antigravity        로그인된 Antigravity CLI(agy)를 호출합니다.
 
@@ -81,6 +84,9 @@ const USAGE = `사용법:
 환경변수:
   KOREAN_PROSE_PROVIDER   기본 제공자를 지정합니다.
   KOREAN_PROSE_MODEL      기본 모델을 지정합니다.
+  OPENAI_API_ENDPOINT     OpenAI 호환 API 주소를 지정합니다. (예: https://api.example.com/v1)
+  OPENAI_API_KEY          OpenAI 호환 API 키를 지정합니다. 인증이 없는 서버라면 생략합니다.
+  OPENAI_API_MODEL        OpenAI 호환 API의 기본 모델을 지정합니다.
   ANTIGRAVITY_CLI_PATH    agy 실행 파일 경로를 지정합니다.
 
 Antigravity 주의:
@@ -436,12 +442,13 @@ const loadLocalEnvironment = (): void => {
 const providerFrom = (value: string | undefined): Provider => {
   const normalized = value?.trim().toLowerCase() || 'openrouter';
   if (normalized === 'openrouter') return 'openrouter';
+  if (['openai-compatible', 'openai', 'custom'].includes(normalized)) return 'openai-compatible';
   if (['google', 'google-ai-studio', 'ai-studio', 'gemini-api'].includes(normalized)) {
     return 'google-ai-studio';
   }
   if (normalized === 'antigravity') return 'antigravity';
   throw new Error(
-    `지원하지 않는 제공자예요: ${value}. openrouter, google-ai-studio, antigravity 중 하나를 사용해 주세요.`,
+    `지원하지 않는 제공자예요: ${value}. openrouter, openai-compatible, google-ai-studio, antigravity 중 하나를 사용해 주세요.`,
   );
 };
 
@@ -489,7 +496,10 @@ export const parseArguments = (
   const provider = providerFrom(providerValue);
   const parsed: Options = {
     provider,
-    model: modelValue?.trim() || DEFAULT_MODELS[provider],
+    model:
+      modelValue?.trim() ||
+      (provider === 'openai-compatible' && environment.OPENAI_API_MODEL?.trim()) ||
+      DEFAULT_MODELS[provider],
     medium,
     task: taskParts.join(' ').trim(),
     help,
@@ -508,6 +518,16 @@ const apiKeyFor = (provider: Exclude<Provider, 'antigravity'>): string => {
     );
   }
   return key;
+};
+
+const openAiCompatibleEndpoint = (): string => {
+  const endpoint = process.env.OPENAI_API_ENDPOINT?.trim().replace(/\/+$/, '');
+  if (!endpoint) {
+    throw new Error(
+      'OPENAI_API_ENDPOINT를 찾을 수 없어요. 환경변수나 현재 디렉터리의 .env.local 파일에 API 주소를 설정해 주세요.',
+    );
+  }
+  return endpoint.endsWith('/chat/completions') ? endpoint : `${endpoint}/chat/completions`;
 };
 
 const systemPrompt = (medium: string, enableTools = true): string =>
@@ -593,6 +613,8 @@ const completeWithOpenRouter = async (
   system: string,
   user: string,
   enableTools = true,
+  endpoint = OPENROUTER_ENDPOINT,
+  label = 'OpenRouter',
 ): Promise<string> => {
   const messages: Record<string, unknown>[] = [
     { role: 'system', content: system },
@@ -609,9 +631,12 @@ const completeWithOpenRouter = async (
       ...(includeTools ? { tools: OPENROUTER_TOOLS } : {}),
     };
 
-    const response = await fetch(OPENROUTER_ENDPOINT, {
+    const response = await fetch(endpoint, {
       method: 'POST',
-      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      headers: {
+        ...(key ? { authorization: `Bearer ${key}` } : {}),
+        'content-type': 'application/json',
+      },
       body: JSON.stringify(requestBody),
     });
 
@@ -622,7 +647,7 @@ const completeWithOpenRouter = async (
         round -= 1;
         continue;
       }
-      throw new Error(`OpenRouter ${response.status}: ${errorText}`);
+      throw new Error(`${label} ${response.status}: ${errorText}`);
     }
 
     const payload: unknown = await response.json();
@@ -824,6 +849,22 @@ const complete = async (
       system,
       user,
       enableTools,
+    );
+  }
+  if (options.provider === 'openai-compatible') {
+    if (!options.model) {
+      throw new Error(
+        'openai-compatible 제공자의 모델을 찾을 수 없어요. --model, KOREAN_PROSE_MODEL, OPENAI_API_MODEL 중 하나로 모델을 지정해 주세요.',
+      );
+    }
+    return completeWithOpenRouter(
+      process.env.OPENAI_API_KEY?.trim() ?? '',
+      options.model,
+      system,
+      user,
+      enableTools,
+      openAiCompatibleEndpoint(),
+      'OpenAI 호환 API',
     );
   }
   if (options.provider === 'google-ai-studio') {

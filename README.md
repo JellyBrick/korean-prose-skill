@@ -89,6 +89,7 @@ Claude Code의 설치 위치와 호출 방식은 [Claude Code 스킬 문서](htt
 - Node.js 24+
 - 선택한 제공자에 필요한 API 키 또는 CLI 로그인 상태
   - OpenRouter: `OPENROUTER_API_KEY`
+  - OpenAI 호환 API: `OPENAI_API_ENDPOINT`, `OPENAI_API_KEY`, `OPENAI_API_MODEL`
   - Google AI Studio: `GEMINI_API_KEY`
   - Antigravity: 설치 및 로그인을 마친 Antigravity CLI
 
@@ -106,6 +107,16 @@ export OPENROUTER_API_KEY='your-api-key'
 
 ```dotenv
 OPENROUTER_API_KEY=your-api-key
+```
+
+### OpenAI 호환 API
+
+OpenAI 호환 API의 주소, 키, 모델을 설정한 뒤 `--provider openai-compatible`로 실행해 주세요. 인증이 없는 서버라면 키는 생략할 수 있습니다.
+
+```bash
+export OPENAI_API_ENDPOINT='https://api.example.com/v1'
+export OPENAI_API_KEY='your-api-key'
+export OPENAI_API_MODEL='your-model-name'
 ```
 
 ### Google AI Studio
@@ -171,8 +182,8 @@ git diff --stat | node skills/korean-prose/scripts/prose.ts \
 
 argument에는 작성 요청을, stdin에는 참고 자료나 변경 사항을 적어주세요. 그리고, `--medium` 옵션에는 글이 게시될 매체의 타입을 지정해주세요. 
 
-- `--provider`에는 `openrouter`, `google-ai-studio`, `antigravity` 중 하나를 지정할 수 있습니다.
-  - `openrouter`와 `google-ai-studio` 제공자는 필요할 때 저장소 안의 코드와 다국어 문구를 읽기 전용 도구로 조회합니다. 도구 호출을 사용하지 않으려면, `--no-tools` 옵션을 사용해주세요.
+- `--provider`에는 `openrouter`, `openai-compatible`, `google-ai-studio`, `antigravity` 중 하나를 지정할 수 있습니다.
+  - `openrouter`, `openai-compatible`, `google-ai-studio` 제공자는 필요할 때 저장소 안의 코드와 다국어 문구를 읽기 전용 도구로 조회합니다. 도구 호출을 사용하지 않으려면, `--no-tools` 옵션을 사용해주세요.
 - `--model`을 생략하면 제공자별 기본 모델을 사용합니다.
 
 ```bash
@@ -187,6 +198,13 @@ node skills/korean-prose/scripts/prose.ts \
 node skills/korean-prose/scripts/prose.ts \
   --provider google-ai-studio \
   --model gemini-3.7-flash \
+  --medium '내부 개발 문서' \
+  '이 문서를 자연스럽게 다듬어 줘'
+
+# OPENAI_API_ENDPOINT에 설정한 OpenAI 호환 API
+node skills/korean-prose/scripts/prose.ts \
+  --provider openai-compatible \
+  --model your-model-name \
   --medium '내부 개발 문서' \
   '이 문서를 자연스럽게 다듬어 줘'
 

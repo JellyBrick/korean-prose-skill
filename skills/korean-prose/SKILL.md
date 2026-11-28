@@ -56,14 +56,16 @@ EOF
 - `--medium` 옵션에는 `GitHub PR 본문`, `회원 탈퇴 확인 모달 본문`, `결제 실패 토스트 알림`,
   `버튼 이름`, `SNS 스레드`, `내부 개발 문서`처럼 실제 출력 매체와 UI 자리를 구체적으로
   지정하세요.
-- `openrouter`와 `google-ai-studio` 제공자를 사용할 때는 `prose.ts`에 저장소 탐색용 읽기 전용
-  도구(`search_code`, `read_file`, `list_files`)가 내장되어 있어, Gemini가 필요할 때 현재 작업
-  디렉터리에서 i18n 키의 사용 위치나 주변 코드를 추가로 조회할 수 있습니다. 도구 호출을 끄려면
-  `--no-tools` 옵션을 지정하세요.
+- `openrouter`, `openai-compatible`, `google-ai-studio` 제공자를 사용할 때는 `prose.ts`에
+  저장소 탐색용 읽기 전용 도구(`search_code`, `read_file`, `list_files`)가 내장되어 있어, 모델이
+  필요할 때 현재 작업 디렉터리에서 i18n 키의 사용 위치나 주변 코드를 추가로 조회할 수 있습니다.
+  도구 호출을 끄려면 `--no-tools` 옵션을 지정하세요.
 - 기본 제공자는 OpenRouter이며 `OPENROUTER_API_KEY`가 필요합니다.
 - Google AI Studio를 직접 사용하려면 `--provider google-ai-studio`와 `GEMINI_API_KEY`를
   사용하세요. 빠르고 저렴한 초고에는 기본값인 `gemini-3.5-flash-lite`를 사용하고, 더 높은
   품질이 필요하면 `--model gemini-3.7-flash`를 지정하세요.
+- OpenAI 호환 API를 사용하려면 `--provider openai-compatible`, `OPENAI_API_ENDPOINT`,
+  `OPENAI_API_MODEL`(또는 `--model`), `OPENAI_API_KEY`(인증이 있는 서버만)를 사용하세요.
 - `KOREAN_PROSE_PROVIDER`와 `KOREAN_PROSE_MODEL` 환경변수로 기본 제공자와 모델을 바꿀 수
   있습니다. 명령줄의 `--provider`와 `--model`이 환경변수보다 우선합니다.
 - 선택한 제공자의 API 키나 CLI 로그인이 준비되지 않았다면 작업을 멈추고 설정 방법을
