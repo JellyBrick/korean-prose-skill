@@ -21,7 +21,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
-export type Provider = 'openrouter' | 'openai-compatible' | 'google-ai-studio' | 'antigravity';
+export type Provider = 'openrouter' | 'openai' | 'google-ai-studio' | 'antigravity';
 
 export interface Options {
   provider: Provider;
@@ -37,7 +37,7 @@ const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 const GOOGLE_AI_STUDIO_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 const DEFAULT_MODELS: Record<Provider, string> = {
   openrouter: '~google/gemini-flash-latest',
-  'openai-compatible': '',
+  openai: '',
   'google-ai-studio': 'gemini-3.5-flash-lite',
   antigravity: 'gemini-3.6-flash-low',
 };
@@ -72,7 +72,7 @@ const USAGE = `사용법:
 
 제공자:
   openrouter         OPENROUTER_API_KEY로 OpenRouter를 호출합니다. (기본값)
-  openai-compatible  OPENAI_API_ENDPOINT의 OpenAI 호환 API를 호출합니다.
+  openai             OPENAI_API_BASE_URL의 OpenAI 호환 API를 호출합니다. (별칭: custom)
                      모델은 --model, KOREAN_PROSE_MODEL, OPENAI_API_MODEL 순으로 정합니다.
   google-ai-studio   GEMINI_API_KEY로 Gemini API를 직접 호출합니다.
   antigravity        로그인된 Antigravity CLI(agy)를 호출합니다.
@@ -84,7 +84,7 @@ const USAGE = `사용법:
 환경변수:
   KOREAN_PROSE_PROVIDER   기본 제공자를 지정합니다.
   KOREAN_PROSE_MODEL      기본 모델을 지정합니다.
-  OPENAI_API_ENDPOINT     OpenAI 호환 API 주소를 지정합니다. (예: https://api.example.com/v1)
+  OPENAI_API_BASE_URL     OpenAI 호환 API 주소를 지정합니다. (예: https://api.example.com/v1)
   OPENAI_API_KEY          OpenAI 호환 API 키를 지정합니다. 인증이 없는 서버라면 생략합니다.
   OPENAI_API_MODEL        OpenAI 호환 API의 기본 모델을 지정합니다.
   ANTIGRAVITY_CLI_PATH    agy 실행 파일 경로를 지정합니다.
@@ -442,13 +442,13 @@ const loadLocalEnvironment = (): void => {
 const providerFrom = (value: string | undefined): Provider => {
   const normalized = value?.trim().toLowerCase() || 'openrouter';
   if (normalized === 'openrouter') return 'openrouter';
-  if (['openai-compatible', 'openai', 'custom'].includes(normalized)) return 'openai-compatible';
+  if (['openai', 'custom'].includes(normalized)) return 'openai';
   if (['google', 'google-ai-studio', 'ai-studio', 'gemini-api'].includes(normalized)) {
     return 'google-ai-studio';
   }
   if (normalized === 'antigravity') return 'antigravity';
   throw new Error(
-    `지원하지 않는 제공자예요: ${value}. openrouter, openai-compatible, google-ai-studio, antigravity 중 하나를 사용해 주세요.`,
+    `지원하지 않는 제공자예요: ${value}. openrouter, openai, google-ai-studio, antigravity 중 하나를 사용해 주세요.`,
   );
 };
 
@@ -498,7 +498,7 @@ export const parseArguments = (
     provider,
     model:
       modelValue?.trim() ||
-      (provider === 'openai-compatible' && environment.OPENAI_API_MODEL?.trim()) ||
+      (provider === 'openai' && environment.OPENAI_API_MODEL?.trim()) ||
       DEFAULT_MODELS[provider],
     medium,
     task: taskParts.join(' ').trim(),
@@ -521,17 +521,17 @@ const apiKeyFor = (provider: Exclude<Provider, 'antigravity'>): string => {
 };
 
 const openAiCompatibleEndpoint = (): string => {
-  const endpoint = process.env.OPENAI_API_ENDPOINT?.trim();
+  const endpoint = process.env.OPENAI_API_BASE_URL?.trim();
   if (!endpoint) {
     throw new Error(
-      'OPENAI_API_ENDPOINT를 찾을 수 없어요. 환경변수나 현재 디렉터리의 .env.local 파일에 API 주소를 설정해 주세요.',
+      'OPENAI_API_BASE_URL을 찾을 수 없어요. 환경변수나 현재 디렉터리의 .env.local 파일에 API 주소를 설정해 주세요.',
     );
   }
   let url: URL;
   try {
     url = new URL(endpoint);
   } catch {
-    throw new Error('OPENAI_API_ENDPOINT가 올바른 URL이 아니에요. http:// 또는 https://로 시작하는 주소를 설정해 주세요.');
+    throw new Error('OPENAI_API_BASE_URL이 올바른 URL이 아니에요. http:// 또는 https://로 시작하는 주소를 설정해 주세요.');
   }
   const path = url.pathname.replace(/\/+$/, '');
   url.pathname = path.endsWith('/chat/completions') ? path : `${path}/chat/completions`;
@@ -859,10 +859,10 @@ const complete = async (
       enableTools,
     );
   }
-  if (options.provider === 'openai-compatible') {
+  if (options.provider === 'openai') {
     if (!options.model) {
       throw new Error(
-        'openai-compatible 제공자의 모델을 찾을 수 없어요. --model, KOREAN_PROSE_MODEL, OPENAI_API_MODEL 중 하나로 모델을 지정해 주세요.',
+        'openai 제공자의 모델을 찾을 수 없어요. --model, KOREAN_PROSE_MODEL, OPENAI_API_MODEL 중 하나로 모델을 지정해 주세요.',
       );
     }
     return completeWithOpenRouter(
