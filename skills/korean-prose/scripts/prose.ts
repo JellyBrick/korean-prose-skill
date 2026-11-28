@@ -521,13 +521,21 @@ const apiKeyFor = (provider: Exclude<Provider, 'antigravity'>): string => {
 };
 
 const openAiCompatibleEndpoint = (): string => {
-  const endpoint = process.env.OPENAI_API_ENDPOINT?.trim().replace(/\/+$/, '');
+  const endpoint = process.env.OPENAI_API_ENDPOINT?.trim();
   if (!endpoint) {
     throw new Error(
       'OPENAI_API_ENDPOINT를 찾을 수 없어요. 환경변수나 현재 디렉터리의 .env.local 파일에 API 주소를 설정해 주세요.',
     );
   }
-  return endpoint.endsWith('/chat/completions') ? endpoint : `${endpoint}/chat/completions`;
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    throw new Error('OPENAI_API_ENDPOINT가 올바른 URL이 아니에요. http:// 또는 https://로 시작하는 주소를 설정해 주세요.');
+  }
+  const path = url.pathname.replace(/\/+$/, '');
+  url.pathname = path.endsWith('/chat/completions') ? path : `${path}/chat/completions`;
+  return url.toString();
 };
 
 const systemPrompt = (medium: string, enableTools = true): string =>
