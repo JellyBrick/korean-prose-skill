@@ -21,7 +21,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
-export type Provider = 'openrouter' | 'google-ai-studio' | 'antigravity';
+export type Provider = 'openrouter' | 'openai' | 'google-ai-studio' | 'antigravity';
 
 export interface Options {
   provider: Provider;
@@ -34,9 +34,11 @@ export interface Options {
 }
 
 const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
+const OPENAI_DEFAULT_BASE_URL = 'https://api.openai.com/v1';
 const GOOGLE_AI_STUDIO_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 const DEFAULT_MODELS: Record<Provider, string> = {
   openrouter: '~google/gemini-flash-latest',
+  openai: 'gpt-6-luna',
   'google-ai-studio': 'gemini-3.5-flash-lite',
   antigravity: 'gemini-3.6-flash-low',
 };
@@ -71,6 +73,7 @@ const USAGE = `사용법:
 
 제공자:
   openrouter         OPENROUTER_API_KEY로 OpenRouter를 호출합니다. (기본값)
+  openai             OPENAI_API_KEY로 OpenAI 호환 Chat Completions API를 호출합니다.
   google-ai-studio   GEMINI_API_KEY로 Gemini API를 직접 호출합니다.
   antigravity        로그인된 Antigravity CLI(agy)를 호출합니다.
 
@@ -82,6 +85,8 @@ const USAGE = `사용법:
   KOREAN_PROSE_PROVIDER   기본 제공자를 지정합니다.
   KOREAN_PROSE_MODEL      기본 모델을 지정합니다.
   ANTIGRAVITY_CLI_PATH    agy 실행 파일 경로를 지정합니다.
+  OPENAI_API_BASE_URL     openai 제공자의 API 주소를 지정합니다. (기본값: https://api.openai.com/v1)
+                          /chat/completions로 끝나지 않으면 해당 경로를 덧붙입니다.
 
 Antigravity 주의:
   Antigravity 추가 약관상 제3자 도구 연동으로 해석될 위험이 있습니다. 작성 요청, 참고 자료,
@@ -439,9 +444,10 @@ const providerFrom = (value: string | undefined): Provider => {
   if (['google', 'google-ai-studio', 'ai-studio', 'gemini-api'].includes(normalized)) {
     return 'google-ai-studio';
   }
+  if (normalized === 'openai') return 'openai';
   if (normalized === 'antigravity') return 'antigravity';
   throw new Error(
-    `지원하지 않는 제공자예요: ${value}. openrouter, google-ai-studio, antigravity 중 하나를 사용해 주세요.`,
+    `지원하지 않는 제공자예요: ${value}. openrouter, openai, google-ai-studio, antigravity 중 하나를 사용해 주세요.`,
   );
 };
 
@@ -500,7 +506,12 @@ export const parseArguments = (
 };
 
 const apiKeyFor = (provider: Exclude<Provider, 'antigravity'>): string => {
-  const variable = provider === 'openrouter' ? 'OPENROUTER_API_KEY' : 'GEMINI_API_KEY';
+  const variables = {
+    openrouter: 'OPENROUTER_API_KEY',
+    openai: 'OPENAI_API_KEY',
+    'google-ai-studio': 'GEMINI_API_KEY',
+  };
+  const variable = variables[provider];
   const key = process.env[variable];
   if (!key) {
     throw new Error(
@@ -587,7 +598,17 @@ const parseToolArguments = (raw: unknown): Record<string, unknown> => {
   return {};
 };
 
-const completeWithOpenRouter = async (
+const openAiEndpoint = (): string => {
+  const base = (process.env.OPENAI_API_BASE_URL?.trim() || OPENAI_DEFAULT_BASE_URL).replace(
+    /\/+$/,
+    '',
+  );
+  return base.endsWith('/chat/completions') ? base : `${base}/chat/completions`;
+};
+
+const completeWithChatCompletions = async (
+  label: string,
+  endpoint: string,
   key: string,
   model: string,
   system: string,
@@ -609,7 +630,7 @@ const completeWithOpenRouter = async (
       ...(includeTools ? { tools: OPENROUTER_TOOLS } : {}),
     };
 
-    const response = await fetch(OPENROUTER_ENDPOINT, {
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
       body: JSON.stringify(requestBody),
@@ -622,7 +643,7 @@ const completeWithOpenRouter = async (
         round -= 1;
         continue;
       }
-      throw new Error(`OpenRouter ${response.status}: ${errorText}`);
+      throw new Error(`${label} ${response.status}: ${errorText}`);
     }
 
     const payload: unknown = await response.json();
@@ -818,8 +839,21 @@ const complete = async (
 ): Promise<string> => {
   const enableTools = options.tools !== false;
   if (options.provider === 'openrouter') {
-    return completeWithOpenRouter(
+    return completeWithChatCompletions(
+      'OpenRouter',
+      OPENROUTER_ENDPOINT,
       apiKeyFor('openrouter'),
+      options.model,
+      system,
+      user,
+      enableTools,
+    );
+  }
+  if (options.provider === 'openai') {
+    return completeWithChatCompletions(
+      'OpenAI',
+      openAiEndpoint(),
+      apiKeyFor('openai'),
       options.model,
       system,
       user,

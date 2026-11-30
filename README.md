@@ -89,6 +89,7 @@ Claude Code의 설치 위치와 호출 방식은 [Claude Code 스킬 문서](htt
 - Node.js 24+
 - 선택한 제공자에 필요한 API 키 또는 CLI 로그인 상태
   - OpenRouter: `OPENROUTER_API_KEY`
+  - OpenAI 호환 엔드포인트: `OPENAI_API_KEY`, 선택적으로 `OPENAI_API_BASE_URL`
   - Google AI Studio: `GEMINI_API_KEY`
   - Antigravity: 설치 및 로그인을 마친 Antigravity CLI
 
@@ -106,6 +107,22 @@ export OPENROUTER_API_KEY='your-api-key'
 
 ```dotenv
 OPENROUTER_API_KEY=your-api-key
+```
+
+### OpenAI 호환 엔드포인트
+
+OpenAI 또는 Chat Completions API와 호환되는 서버를 사용하려면 `--provider openai`를 지정하고 API 키를 설정해 주세요. 기본 모델은 `gpt-6-luna`이며 `--model`이나 `KOREAN_PROSE_MODEL`로 바꿀 수 있습니다.
+
+```bash
+export OPENAI_API_KEY='your-api-key'
+export OPENAI_API_BASE_URL='https://example.com/v1'
+```
+
+`OPENAI_API_BASE_URL`을 생략하면 `https://api.openai.com/v1`을 사용합니다. 값이 `/chat/completions`로 끝나지 않으면 해당 경로를 덧붙여 호출합니다.
+
+```dotenv
+OPENAI_API_KEY=your-api-key
+OPENAI_API_BASE_URL=https://example.com/v1
 ```
 
 ### Google AI Studio

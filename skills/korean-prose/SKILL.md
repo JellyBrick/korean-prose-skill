@@ -61,6 +61,9 @@ EOF
   디렉터리에서 i18n 키의 사용 위치나 주변 코드를 추가로 조회할 수 있습니다. 도구 호출을 끄려면
   `--no-tools` 옵션을 지정하세요.
 - 기본 제공자는 OpenRouter이며 `OPENROUTER_API_KEY`가 필요합니다.
+- OpenAI 호환 엔드포인트를 사용하려면 `--provider openai`와 `OPENAI_API_KEY`를 지정하세요.
+  기본 모델은 `gpt-6-luna`이며 `--model`이나 `KOREAN_PROSE_MODEL`로 바꿀 수 있습니다.
+  `OPENAI_API_BASE_URL`로 API 주소를 바꿀 수 있으며 기본값은 `https://api.openai.com/v1`입니다.
 - Google AI Studio를 직접 사용하려면 `--provider google-ai-studio`와 `GEMINI_API_KEY`를
   사용하세요. 빠르고 저렴한 초고에는 기본값인 `gemini-3.5-flash-lite`를 사용하고, 더 높은
   품질이 필요하면 `--model gemini-3.7-flash`를 지정하세요.
