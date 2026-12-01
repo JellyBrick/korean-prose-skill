@@ -188,8 +188,8 @@ git diff --stat | node skills/korean-prose/scripts/prose.ts \
 
 argument에는 작성 요청을, stdin에는 참고 자료나 변경 사항을 적어주세요. 그리고, `--medium` 옵션에는 글이 게시될 매체의 타입을 지정해주세요. 
 
-- `--provider`에는 `openrouter`, `google-ai-studio`, `antigravity` 중 하나를 지정할 수 있습니다.
-  - `openrouter`와 `google-ai-studio` 제공자는 필요할 때 저장소 안의 코드와 다국어 문구를 읽기 전용 도구로 조회합니다. 도구 호출을 사용하지 않으려면, `--no-tools` 옵션을 사용해주세요.
+- `--provider`에는 `openrouter`, `openai`, `google-ai-studio`, `antigravity` 중 하나를 지정할 수 있습니다.
+  - `openrouter`, `openai`, `google-ai-studio` 제공자는 필요할 때 저장소 안의 코드와 다국어 문구를 읽기 전용 도구로 조회합니다. 도구 호출을 사용하지 않으려면, `--no-tools` 옵션을 사용해주세요.
 - `--model`을 생략하면 제공자별 기본 모델을 사용합니다.
 
 ```bash
@@ -197,6 +197,12 @@ argument에는 작성 요청을, stdin에는 참고 자료나 변경 사항을 �
 node skills/korean-prose/scripts/prose.ts \
   --provider google-ai-studio \
   --model gemini-3.5-flash-lite \
+  --medium '내부 개발 문서' \
+  '이 문서를 자연스럽게 다듬어 줘'
+# OpenAI 호환 엔드포인트
+node skills/korean-prose/scripts/prose.ts \
+  --provider openai \
+  --model gpt-6-luna \
   --medium '내부 개발 문서' \
   '이 문서를 자연스럽게 다듬어 줘'
 
@@ -217,11 +223,17 @@ node skills/korean-prose/scripts/prose.ts \
 ```
 
 `KOREAN_PROSE_PROVIDER`와 `KOREAN_PROSE_MODEL` 환경변수로 기본값을 바꿀 수도 있습니다.
+현재 디렉터리의 `.env.local` 파일에 적어 두면 자동으로 읽습니다. 우선순위는 명령줄 옵션, 실제 환경변수, `.env.local` 순입니다. `.env` 파일은 읽지 않습니다.
 명령줄 옵션은 환경변수보다 우선순위가 높습니다. 
 
 ```bash
 export KOREAN_PROSE_PROVIDER='google-ai-studio'
 export KOREAN_PROSE_MODEL='gemini-3.7-flash'
+```
+
+```dotenv
+KOREAN_PROSE_PROVIDER=openai
+KOREAN_PROSE_MODEL=gpt-6-luna
 ```
 
 Google AI Studio의 기본 모델은 `gemini-3.5-flash-lite`, Antigravity의 기본 모델은
