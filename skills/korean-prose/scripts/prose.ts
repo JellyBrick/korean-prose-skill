@@ -44,7 +44,7 @@ const DEFAULT_MODELS: Record<Provider, string> = {
 };
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BANNED = /[—–]/;
-const MAX_TOOL_ROUNDS = 5;
+const MAX_TOOL_ROUNDS = 15;
 const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_SEARCH_MATCHES = 50;
 const MAX_LIST_FILES = 150;
